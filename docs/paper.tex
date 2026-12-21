@@ -1,0 +1,135 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,top=26mm,bottom=25mm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,microtype,fancyhdr,tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,urlcolor=teal,pdftitle={Markov chains in three-pool models and natural language processing},pdfauthor={}]{hyperref}
+\definecolor{ink}{HTML}{142D40}
+\definecolor{sea}{HTML}{086F67}
+\definecolor{soft}{HTML}{526878}
+\definecolor{faint}{HTML}{DAE8E8}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{sea}\textbf{STOCHASTIC MODELS}}
+\fancyhead[R]{\sffamily\small\color{soft}Technical paper}
+\fancyfoot[L]{\sffamily\footnotesize\color{soft}Markov chains \quad / \quad Inference and prediction}
+\fancyfoot[R]{\sffamily\footnotesize\color{sea}\thepage}
+\renewcommand{\headrule}{\color{faint}\hrule width\headwidth height .6pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\renewcommand{\arraystretch}{1.20}
+\newcommand{\heading}[1]{\par\vspace{5pt}{\large\sffamily\bfseries\color{sea}#1}\par\nopagebreak}
+\newcommand{\pagehead}[1]{{\fontsize{23}{26}\selectfont\sffamily\bfseries\color{ink}#1\par}\vspace{3pt}}
+\newcommand{\figtext}[1]{{\small\color{soft}#1\par}}
+\begin{document}
+\color{ink}
+\pagehead{Markov chains in three-pool models\\and natural language processing}
+\textbf{Abstract.} What information must a model retain to predict its next state? In a three-pool system, a particle's current location determines the rates at which it can leave. In a bigram language model, the preceding token determines the distribution of the next token. A third use of the same idea arises in inference. A Markov chain can move through candidate parameter values to sample a posterior distribution. This paper develops these three constructions and shows how the choice of state determines what can be learned from data.
+
+\heading{1 \quad What the current state tells us}
+A discrete-time process has the Markov property if, conditional on its current state, its past adds no information about its next state. For a time-homogeneous chain on a countable state space, this means
+\[
+ \Pr(X_{n+1}=j\mid X_0=x_0,\ldots,X_n=i)
+   =\Pr(X_{n+1}=j\mid X_n=i)=P_{ij}.
+\]
+Every row of the transition matrix sums to one. If $p_n$ is a row vector of probabilities at step $n$, then $p_{n+1}=p_nP$. A stationary distribution $\pi$ solves $\pi P=\pi$. Starting in stationarity keeps the marginal distribution fixed, even as the realized state changes.
+
+In continuous time, the chain can jump between observations. For a time-homogeneous process with history $\mathcal F_s$, the analogous statement is
+\[
+ \Pr(X(s+t)=j\mid\mathcal F_s)=P_{X(s),j}(t),\qquad s,t\geq 0.
+\]
+A generator $Q$ stores instantaneous transition rates. For a finite chain, $P(t)=\exp(tQ)$. Off-diagonal entries of $Q$ are nonnegative, and its rows sum to zero. Rates have units of inverse time. A transition probability depends on the length of the observation interval.
+
+\heading{2 \quad Three uses of a transition rule}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+\textbf{Process} & \textbf{Current state} & \textbf{A step represents}\\
+\midrule
+Material exchange & Pool of a tagged particle & A physical transfer\\
+Posterior sampling & Candidate parameter vector & A computational update\\
+Bigram prediction & Most recent token & A generated token\\
+\bottomrule
+\end{tabular*}
+
+These distinctions change how a trajectory should be read. If a particle remains in one pool, it has experienced no transfer during that holding time. If a Metropolis chain repeats a value, the sampler may have rejected a proposal. In language modeling, the same word can recur in contexts whose earlier histories differ substantially.
+
+The two applications below make the consequences visible. Observing only the total content of a closed system hides all internal flows. Retaining only the last word makes two histories ending in the same word indistinguishable.
+
+\newpage
+\pagehead{Inferring exchange between three pools}
+A three-pool model separates material into active, slow and passive components. These labels describe relative turnover. They do not determine numerical rates. Let $k_{ij}$ be the rate per unit material moving from pool $i$ to pool $j$, and let $C_i(t)$ denote the amount held in pool $i$.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,box/.style={draw=sea,fill=sea!5,rounded corners=2pt,minimum height=9mm,minimum width=30mm,font=\sffamily},line/.style={->,draw=sea,thick},every edge quotes/.style={font=\small}]
+\node[box] (a) at (0,0) {1 \enspace Active};
+\node[box] (b) at (5.5,0) {2 \enspace Slow};
+\node[box] (c) at (11,0) {3 \enspace Passive};
+\draw[line] ([yshift=2mm]a.east)--node[above]{$k_{12}$} ([yshift=2mm]b.west);
+\draw[line] ([yshift=-2mm]b.west)--node[below]{$k_{21}$} ([yshift=-2mm]a.east);
+\draw[line] ([yshift=2mm]b.east)--node[above]{$k_{23}$} ([yshift=2mm]c.west);
+\draw[line] ([yshift=-2mm]c.west)--node[below]{$k_{32}$} ([yshift=-2mm]b.east);
+\draw[line] (a.north) to[out=34,in=146] node[midway,fill=white]{$k_{13}$} (c.north);
+\draw[line] (c.south) to[out=214,in=-34] node[midway,fill=white]{$k_{31}$} (a.south);
+\end{tikzpicture}
+\end{center}
+\figtext{Figure 1. Each transfer subtracts material from its source and adds the same amount to its destination. External inputs are omitted from the diagram.}
+\heading{3 \quad From a particle to a balance equation}
+For a tagged particle, set $Q_{ij}=k_{ij}$ for $i\ne j$ and $Q_{ii}=-\sum_{j\ne i}k_{ij}$. With the amounts in a column vector and input rates $u_i$, the balance law is $\dot C=Q^\top C+u$. Its three rows give
+\begin{align*}
+ \dot C_1&=u_1-(k_{12}+k_{13})C_1+k_{21}C_2+k_{31}C_3,\\
+ \dot C_2&=u_2+k_{12}C_1-(k_{21}+k_{23})C_2+k_{32}C_3,\\
+ \dot C_3&=u_3+k_{13}C_1+k_{23}C_2-(k_{31}+k_{32})C_3.
+\end{align*}
+All internal terms cancel in the sum. When $u=0$, a sensor measuring only total material reads a constant for every set of transfer rates. Estimating the rates requires additional information such as separate pool measurements, tracer concentrations or fluxes.
+
+\heading{4 \quad Estimation and uncertainty}
+Suppose the observations satisfy $y_{ri}=C_i(t_r;k)+\epsilon_{ri}$ with independent centered Gaussian errors of known standard deviation $\sigma$. A prior density $p(k)$ on nonnegative rates gives
+\[
+ \log p(k\mid y)=\mathrm{constant}+\log p(k)
+ -\frac{1}{2\sigma^2}\sum_{r,i}\big[y_{ri}-C_i(t_r;k)\big]^2 .
+\]
+The Metropolis acceptance probability for a symmetric proposal is $\min\{1,p(k'\mid y)/p(k\mid y)\}$. Proposals outside the support are rejected. A new proposal may require solving the entire system again. Multiple chains, trace plots and predictive checks help distinguish poor exploration from a poor model.
+
+\textbf{Synthetic illustration.} The accompanying solver fixes five rates and infers $k_{12}$ from 20 observations of each pool. This one-dimensional case permits direct grid integration. With a generating value of 0.3000, the posterior mean is 0.3016 and the central 95\% interval is $[0.2925,0.3115]$. This result is conditional on the other rates being known. The separate Metropolis experiment in the report estimates persistence in three independent series.
+
+\newpage
+\pagehead{Predicting a token from its context}
+A bigram model uses the current word as its state. Let $N_{ij}$ count adjacent occurrences of tokens $i$ and $j$ in a corpus. For a context observed at least once, the maximum-likelihood transition probability is
+\[
+ \widehat P_{ij}=\frac{N_{ij}}{\sum_v N_{iv}}.
+\]
+Sentence boundaries matter. Adding a start symbol and a stop symbol to each sentence prevents an artificial transition between the last word of one sentence and the first word of the next.
+
+\heading{5 \quad A three-sentence example}
+Consider the sentences \emph{the river flows}, \emph{the river bends} and \emph{the tide flows}. In this small corpus, every sentence begins with \emph{the}. Two continue with \emph{river}. After \emph{river}, the two observed verbs are equally likely.
+
+\begin{center}
+\begin{tabular*}{.93\linewidth}{@{\extracolsep{\fill}}llll@{}}
+\toprule
+\textbf{Context} & \textbf{Next token} & \textbf{Count} & \textbf{Probability}\\
+\midrule
+the & river & 2 of 3 & $2/3$\\
+the & tide & 1 of 3 & $1/3$\\
+river & flows & 1 of 2 & $1/2$\\
+river & bends & 1 of 2 & $1/2$\\
+tide & flows & 1 of 1 & $1$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Including both boundary transitions, the probability of \emph{the river flows} is $1\cdot(2/3)\cdot(1/2)\cdot1=1/3$. The model assigns zero probability to \emph{the tide bends} because the transition from \emph{tide} to \emph{bends} never appears. This is a consequence of fitting raw frequencies on three sentences. Smoothing can reserve mass for unseen transitions.
+
+\heading{6 \quad Longer contexts and hidden states}
+An $n$-gram model treats the preceding $n-1$ tokens as a single state. For a sequence $w_1,\ldots,w_T$, suppressing boundary tokens for clarity,
+\[
+ p(w_1,\ldots,w_T)\ \approx\
+ \prod_{t=1}^{T}p\big(w_t\mid w_{\max(1,t-n+1)},\ldots,w_{t-1}\big).
+\]
+Longer histories distinguish more contexts, but a vocabulary of size $V$ permits $V^{n-1}$ full-length contexts. Many receive few observations. A hidden Markov model makes a different choice. A latent state, such as a part-of-speech tag, evolves according to a Markov chain and emits an observed token. The observed words need not themselves form a first-order chain.
+
+\heading{7 \quad What the observations can support}
+The same modeling decision recurs in both examples. Pool-specific measurements expose transfers that disappear in the total. Context-specific counts expose distinctions that disappear when histories are merged. A more elaborate sampler cannot restore information that the observation process discarded.
+
+\vfill
+\figtext{\textbf{Source note.} This technical adaptation develops the models in the project manuscript. The synthetic calculations and token example accompany the repository code. Related publication in \emph{Theoretical and Natural Science} 36, 180--184 (2024), \href{https://doi.org/10.54254/2753-8818/36/20240593}{doi:10.54254/2753-8818/36/20240593}.}
+\end{document}
